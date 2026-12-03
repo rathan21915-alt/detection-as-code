@@ -1,0 +1,24 @@
+id: DET-0002
+title: Privileged directory role assigned outside change window
+status: production
+severity: medium
+author: Rathan Matta
+description: >
+  A Global Administrator or Privileged Role Administrator role was assigned. Validate
+  against an approved change ticket.
+mitre:
+  - {tactic: persistence, technique: T1098.003}
+  - {tactic: privilege-escalation, technique: T1078.004}
+data_sources: [Entra ID AuditLogs]
+queries:
+  kql: |
+    AuditLogs
+    | where OperationName == "Add member to role"
+    | extend Role = tostring(TargetResources[0].modifiedProperties[1].newValue)
+    | where Role has_any ("Global Administrator", "Privileged Role Administrator")
+    | project TimeGenerated, InitiatedBy, TargetResources, Role
+  spl: |
+    index=azure sourcetype="azure:aad:audit" operationName="Add member to role"
+    | search "Global Administrator" OR "Privileged Role Administrator"
+false_positives: [Approved break-glass or PIM activations]
+response: [Match to change ticket, remove if unapproved, review initiator account]

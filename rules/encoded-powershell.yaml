@@ -1,0 +1,21 @@
+id: DET-0003
+title: Encoded PowerShell command line
+status: testing
+severity: medium
+author: Rathan Matta
+description: PowerShell launched with -EncodedCommand, commonly used to hide malicious scripts.
+mitre:
+  - {tactic: execution, technique: T1059.001}
+  - {tactic: defense-evasion, technique: T1027}
+data_sources: [Microsoft Defender for Endpoint DeviceProcessEvents]
+queries:
+  kql: |
+    DeviceProcessEvents
+    | where FileName in~ ("powershell.exe", "pwsh.exe")
+    | where ProcessCommandLine matches regex @"(?i)\s-(e|en|enc|enco|encodedcommand)\s"
+    | project Timestamp, DeviceName, AccountName, ProcessCommandLine, InitiatingProcessFileName
+  spl: |
+    index=edr process_name IN ("powershell.exe","pwsh.exe")
+    | regex process_command_line="(?i)\s-(e|en|enc|enco|encodedcommand)\s"
+false_positives: [Some software deployment tools]
+response: [Decode the command, isolate host if malicious, collect triage package]

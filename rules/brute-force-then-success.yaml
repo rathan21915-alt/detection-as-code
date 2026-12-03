@@ -1,0 +1,33 @@
+id: DET-0001
+title: Password spraying or brute force followed by a successful sign-in
+status: production
+severity: high
+author: Rathan Matta
+description: >
+  Ten or more failed Entra ID sign-ins for one account within 15 minutes, followed by a
+  success from the same IP. Indicates a guessed or sprayed credential.
+mitre:
+  - {tactic: credential-access, technique: T1110.003}
+  - {tactic: initial-access, technique: T1078.004}
+data_sources: [Entra ID SigninLogs]
+queries:
+  kql: |
+    let window = 15m;
+    let failures = SigninLogs
+      | where ResultType != "0"
+      | summarize Failures = count() by UserPrincipalName, IPAddress, bin(TimeGenerated, window)
+      | where Failures >= 10;
+    failures
+    | join kind=inner (
+        SigninLogs | where ResultType == "0"
+        | project SuccessTime = TimeGenerated, UserPrincipalName, IPAddress
+      ) on UserPrincipalName, IPAddress
+    | where SuccessTime between (TimeGenerated .. TimeGenerated + window)
+  spl: |
+    index=azure sourcetype="azure:aad:signin"
+    | eval outcome=if(resultType="0","success","failure")
+    | bin _time span=15m
+    | stats count(eval(outcome="failure")) AS failures count(eval(outcome="success")) AS successes BY _time userPrincipalName ipAddress
+    | where failures>=10 AND successes>=1
+false_positives: [Users with a stale saved password on a mobile device]
+response: [Confirm with user, revoke sessions, reset password, block IP if malicious]
